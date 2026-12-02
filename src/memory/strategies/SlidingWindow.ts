@@ -1,5 +1,5 @@
 import type { LLMMessage } from '../../types/index.js';
-import { MemoryStrategy } from './MemoryStrategy.js';
+import { MemoryStrategy, toolSafeCutIndex } from './MemoryStrategy.js';
 
 /**
  * Configuration accepted by {@link SlidingWindow}.
@@ -48,14 +48,15 @@ export class SlidingWindow extends MemoryStrategy {
   }
 
   /**
-   * Returns the last `maxMessages` entries from the history.
-   * The original array is not mutated.
+   * Returns the last `maxMessages` entries from the history, minus any leading
+   * `tool` results whose `tool_calls` turn fell outside the window (see
+   * {@link toolSafeCutIndex}). The original array is not mutated.
    *
    * @param messages - Full message history.
    * @returns Trimmed history containing only the most recent messages.
    */
   override async compress(messages: LLMMessage[]): Promise<LLMMessage[]> {
-    return messages.slice(-this.#maxMessages);
+    return messages.slice(toolSafeCutIndex(messages, this.#maxMessages));
   }
 
   /** The configured window size. */

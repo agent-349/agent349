@@ -1877,7 +1877,11 @@ export class Orchestrator {
       role: 'tool',
       toolCallId,
       name: action.toolName,
-      content: JSON.stringify(toolResult?.data ?? { status: 'completed' }),
+      content: JSON.stringify(
+        toolResult && !toolResult.success
+          ? { error: toolResult.error ?? 'The tool failed without an error message.' }
+          : (toolResult?.data ?? { status: 'completed' }),
+      ),
     });
 
     for (const sibling of siblingCalls) {

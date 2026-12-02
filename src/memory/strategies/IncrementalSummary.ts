@@ -1,6 +1,6 @@
 import type { LLMMessage } from '../../types/index.js';
 import type { LLMProvider } from '../../llm/LLMProvider.js';
-import { MemoryStrategy } from './MemoryStrategy.js';
+import { MemoryStrategy, toolSafeCutIndex } from './MemoryStrategy.js';
 
 /**
  * Configuration accepted by {@link IncrementalSummary}.
@@ -93,9 +93,11 @@ export class IncrementalSummary extends MemoryStrategy {
    * @returns Compressed history: `[summaryBlock, ...recentMessages]`.
    */
   override async compress(messages: LLMMessage[]): Promise<LLMMessage[]> {
-    const keepRecent = Math.min(this.#keepRecent, messages.length);
-    const olderMessages = messages.slice(0, messages.length - keepRecent);
-    const recentMessages = messages.slice(-keepRecent);
+    // The cut never leaves orphan `tool` results at the head of the recent
+    // part: they go into the summarised part instead (see toolSafeCutIndex).
+    const cut = toolSafeCutIndex(messages, Math.min(this.#keepRecent, messages.length));
+    const olderMessages = messages.slice(0, cut);
+    const recentMessages = messages.slice(cut);
 
     if (olderMessages.length === 0) {
       return messages;

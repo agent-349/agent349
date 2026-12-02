@@ -99,3 +99,20 @@ describe('SlidingWindow', () => {
     });
   });
 });
+
+describe('SlidingWindow — tool boundary', () => {
+  it('never keeps tool results whose tool_calls turn was cut off', async () => {
+    const { SlidingWindow } = await import('../../../src/memory/strategies/SlidingWindow.js');
+    const msgs = [
+      { role: 'user', content: 'q' },
+      { role: 'assistant', content: [{ type: 'tool_use', toolUseId: 'a', toolName: 't', input: {} }] },
+      { role: 'tool', content: '1', toolCallId: 'a', name: 't' },
+      { role: 'tool', content: '2', toolCallId: 'b', name: 't' },
+      { role: 'assistant', content: 'done' },
+      { role: 'user', content: 'q2' },
+    ] as any[];
+    const out = await new SlidingWindow({ maxMessages: 4 }).compress(msgs);
+    expect(out.map((m: any) => m.role)).toEqual(['assistant', 'user']);
+    expect(out[0].content).toBe('done');
+  });
+});

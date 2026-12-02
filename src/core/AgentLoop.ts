@@ -615,7 +615,12 @@ export class AgentLoop {
           }
 
           // ── Post tool_result: filter + mask ───────────────────────────
-          let toolOutput: unknown = result.data;
+          // A failed call carries its message in `error`, not in `data`: the
+          // model has to read it to correct itself (or to stop, when the tool
+          // says so). Sending `result.data` alone gave the model a bare `null`.
+          let toolOutput: unknown = result.success
+            ? result.data
+            : { error: result.error ?? 'The tool failed without an error message.' };
           if (this.#securityChain !== undefined && result.success) {
             const postResult = await this.#securityChain.executePost(context, {
               type: 'tool_result',

@@ -20,6 +20,23 @@ import type { LLMMessage } from '../../types/index.js';
  * }
  * ```
  */
+/**
+ * Index at which to cut a history so that the kept tail starts on a tool
+ * boundary: it never begins with `tool` messages whose assistant `tool_calls`
+ * turn was cut off. Providers reject such orphan results (OpenAI: "messages
+ * with role 'tool' must be a response to a preceeding message with
+ * 'tool_calls'"), which would make every later turn of the session fail.
+ *
+ * @param messages - Full message history.
+ * @param keep - Desired number of trailing messages.
+ * @returns Index of the first kept message (`messages.length` when nothing is kept).
+ */
+export function toolSafeCutIndex(messages: LLMMessage[], keep: number): number {
+  let start = Math.max(0, messages.length - Math.max(0, keep));
+  while (start < messages.length && messages[start]!.role === 'tool') start++;
+  return start;
+}
+
 export abstract class MemoryStrategy {
   /** Discriminator used for logging and configuration. */
   abstract readonly type: 'sliding_window' | 'incremental_summary';

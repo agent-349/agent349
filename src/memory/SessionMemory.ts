@@ -1,3 +1,4 @@
+import { toolSafeCutIndex } from './strategies/MemoryStrategy.js';
 import type { LLMMessage } from '../types/index.js';
 import type { StorageAdapter } from './adapters/StorageAdapter.js';
 import { applyMediaPersistence } from './mediaPersistence.js';
@@ -76,7 +77,10 @@ export class SessionMemory {
   async load(sessionId: string): Promise<LLMMessage[]> {
     const raw = await this.#store.get(this.#key(sessionId));
     if (!Array.isArray(raw)) return [];
-    return raw as LLMMessage[];
+    // Histories saved by earlier versions may start with orphan `tool`
+    // results (cut by the window); providers reject them, so they are dropped.
+    const messages = raw as LLMMessage[];
+    return messages.slice(toolSafeCutIndex(messages, messages.length));
   }
 
   /**

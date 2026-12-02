@@ -1715,3 +1715,17 @@ describe('HITL — ApprovalService integration', () => {
     expect(stored!.tenantId).toBe(CTX.tenantId);
   });
 });
+
+describe('AgentLoop — failed tool results', () => {
+  it('sends the tool error to the LLM instead of a bare null', async () => {
+    toolRegistry.register(makeTool('fail.tool', { success: false, error: 'pipeline is not valid JSON' }));
+    const { loop, llm } = makeLoop([
+      makeToolCallResponse([{ id: 'c1', toolName: 'fail.tool', input: {} }]),
+      makeTextResponse('Corrected.'),
+    ]);
+    await loop.run('Go', CTX);
+    const toolMsg = llm.calls[1]!.messages.find((m) => m.role === 'tool');
+    expect(toolMsg).toBeDefined();
+    expect(JSON.parse(toolMsg!.content as string)).toEqual({ error: 'pipeline is not valid JSON' });
+  });
+});
