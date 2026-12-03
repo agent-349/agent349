@@ -24,3 +24,5 @@ export {
 export type { PreparedStatement, SqlSegment, SegmentKind } from './dialects.js';
 export { guardFreeformSql, extractRelations, extractCteNames } from './guards.js';
 export type { FreeformGuardOptions, GuardResult } from './guards.js';
+export { scopeFreeformSql } from './scope.js';
+export type { RelationScope, ScopeOptions, ScopeResult } from './scope.js';

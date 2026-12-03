@@ -139,6 +139,36 @@ user whose permissions are limited to the exposed relations. `readOnlyUser:
 true` is your assertion that such a user is configured. Omitting it emits
 `security.sql.unrestricted`.
 
+### Fixed scope inside a relation
+
+When one table holds the data of several tenants or systems and you cannot
+create a view per tenant, `scopeFreeformSql` narrows each relation before the
+statement runs. Every mention of a scoped relation (in `FROM`, `JOIN`, comma
+lists, subqueries and `UNION`, at any depth) becomes a filtered derived table,
+optionally limited to some columns:
+
+```ts
+import { scopeFreeformSql } from 'agent349';
+
+const { sql, applied } = scopeFreeformSql('SELECT status, COUNT(*) FROM tickets GROUP BY status', {
+  dialect: 'mysql',
+  scopes: { tickets: { filter: 'tenant_id = 7', columns: ['id', 'status'] } },
+});
+// sql: SELECT status, COUNT(*) FROM (SELECT id, status FROM tickets WHERE (tenant_id = 7)) tickets GROUP BY status
+// applied: ['tickets']
+```
+
+It fails closed. A schema-qualified mention, a scoped name inside a comment or
+a literal, or a statement that the plausible lexical readings of the engine
+read differently throws `QueryRejectedError` (controls `scope-qualified`,
+`scope-unverifiable`, `unsupported-syntax`): send it back to the model to
+rewrite. A malformed scope (a filter with `;`, a comment, a backslash or
+unbalanced parentheses, an empty column list, an unknown dialect) throws
+`TypeError`. Filters are host-trusted text with values already resolved and
+quoted; never build them from model output. Like the guards, this is lexical
+analysis, not the engine's own enforcement: the scoped database user is still
+the boundary.
+
 ## HTTP operations
 
 An `http.request` tool is **one declared operation**: fixed method and path

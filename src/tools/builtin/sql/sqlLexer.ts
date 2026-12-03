@@ -105,6 +105,10 @@ export interface SqlToken {
   readonly kind: TokenKind;
   /** Words and punctuation: the text; quoted identifiers: the unquoted name. */
   readonly value: string;
+  /** Offset of the token's first character in the statement (quotes and prefixes included). */
+  readonly start: number;
+  /** Offset just past the token's last character. */
+  readonly end: number;
 }
 
 /** A construct no lexical variant can model safely; the statement must be rejected. */
@@ -185,7 +189,7 @@ export function tokenize(sql: string, variant: LexicalVariant): SqlToken[] | und
       if (tag !== null) {
         const end = sql.indexOf(tag[0], i + tag[0].length);
         if (end === -1) return undefined;
-        tokens.push({ kind: 'string', value: '' });
+        tokens.push({ kind: 'string', value: '', start: i, end: end + tag[0].length });
         i = end + tag[0].length;
         continue;
       }
@@ -204,8 +208,9 @@ export function tokenize(sql: string, variant: LexicalVariant): SqlToken[] | und
         (variant.escapeStrings && prefixed && /^e$/i.test(previous.value));
       const end = closeQuote(sql, i, ch, escapes);
       if (end === -1) return undefined;
-      if (prefixed) tokens.pop(); // N'…', E'…', X'…', B'…' prefixes belong to the literal
-      tokens.push({ kind: 'string', value: '' });
+      // N'…', E'…', X'…', B'…' prefixes belong to the literal
+      const literalStart = prefixed ? tokens.pop()!.start : i;
+      tokens.push({ kind: 'string', value: '', start: literalStart, end });
       i = end;
       continue;
     }
@@ -229,7 +234,7 @@ export function tokenize(sql: string, variant: LexicalVariant): SqlToken[] | und
         j += 1;
       }
       if (!closed) return undefined;
-      tokens.push({ kind: 'ident', value: name });
+      tokens.push({ kind: 'ident', value: name, start: i, end: j });
       i = j;
       continue;
     }
@@ -238,7 +243,7 @@ export function tokenize(sql: string, variant: LexicalVariant): SqlToken[] | und
     if (WORD_START.test(ch)) {
       let j = i + 1;
       while (j < n && WORD_PART.test(sql[j]!)) j += 1;
-      tokens.push({ kind: 'word', value: sql.slice(i, j) });
+      tokens.push({ kind: 'word', value: sql.slice(i, j), start: i, end: j });
       i = j;
       continue;
     }
@@ -248,9 +253,9 @@ export function tokenize(sql: string, variant: LexicalVariant): SqlToken[] | und
       if (j < n && WORD_PART.test(sql[j]!)) {
         // MySQL accepts identifiers that start with a digit (`2fa_codes`).
         while (j < n && WORD_PART.test(sql[j]!)) j += 1;
-        tokens.push({ kind: 'word', value: sql.slice(i, j) });
+        tokens.push({ kind: 'word', value: sql.slice(i, j), start: i, end: j });
       } else {
-        tokens.push({ kind: 'number', value: numeric });
+        tokens.push({ kind: 'number', value: numeric, start: i, end: j });
       }
       i = j;
       continue;
@@ -259,23 +264,23 @@ export function tokenize(sql: string, variant: LexicalVariant): SqlToken[] | und
       // SQL Server temporary tables: #local, ##global.
       let j = i + 1;
       while (j < n && (sql[j] === '#' || WORD_PART.test(sql[j]!))) j += 1;
-      tokens.push({ kind: 'word', value: sql.slice(i, j) });
+      tokens.push({ kind: 'word', value: sql.slice(i, j), start: i, end: j });
       i = j;
       continue;
     }
     if (ch === ':' && next !== undefined && /[A-Za-z_]/.test(next) && sql[i - 1] !== ':') {
       let j = i + 1;
       while (j < n && /\w/.test(sql[j]!)) j += 1;
-      tokens.push({ kind: 'param', value: sql.slice(i, j) });
+      tokens.push({ kind: 'param', value: sql.slice(i, j), start: i, end: j });
       i = j;
       continue;
     }
     if ('(),.;[]'.includes(ch)) {
-      tokens.push({ kind: 'punct', value: ch });
+      tokens.push({ kind: 'punct', value: ch, start: i, end: i + 1 });
       i += 1;
       continue;
     }
-    tokens.push({ kind: 'other', value: ch });
+    tokens.push({ kind: 'other', value: ch, start: i, end: i + 1 });
     i += 1;
   }
   return tokens;
