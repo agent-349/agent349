@@ -1718,7 +1718,9 @@ describe('HITL — ApprovalService integration', () => {
 
 describe('AgentLoop — failed tool results', () => {
   it('sends the tool error to the LLM instead of a bare null', async () => {
-    toolRegistry.register(makeTool('fail.tool', { success: false, error: 'pipeline is not valid JSON' }));
+    toolRegistry.register(
+      makeTool('fail.tool', { success: false, error: 'pipeline is not valid JSON' }),
+    );
     const { loop, llm } = makeLoop([
       makeToolCallResponse([{ id: 'c1', toolName: 'fail.tool', input: {} }]),
       makeTextResponse('Corrected.'),

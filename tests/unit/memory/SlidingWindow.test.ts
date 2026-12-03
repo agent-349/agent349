@@ -105,7 +105,10 @@ describe('SlidingWindow — tool boundary', () => {
     const { SlidingWindow } = await import('../../../src/memory/strategies/SlidingWindow.js');
     const msgs = [
       { role: 'user', content: 'q' },
-      { role: 'assistant', content: [{ type: 'tool_use', toolUseId: 'a', toolName: 't', input: {} }] },
+      {
+        role: 'assistant',
+        content: [{ type: 'tool_use', toolUseId: 'a', toolName: 't', input: {} }],
+      },
       { role: 'tool', content: '1', toolCallId: 'a', name: 't' },
       { role: 'tool', content: '2', toolCallId: 'b', name: 't' },
       { role: 'assistant', content: 'done' },
