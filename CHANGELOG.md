@@ -6,6 +6,33 @@ series, incompatible behavior changes bump the minor version.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
+### Added
+
+- **Fixed scope for free-form SQL: `scopeFreeformSql`.** Narrows each relation
+  before a model-written statement runs: every mention of a scoped relation
+  (in `FROM`, `JOIN`, comma lists, subqueries and `UNION`, at any depth)
+  becomes `(SELECT <columns|*> FROM relation WHERE (filter)) alias`. It is
+  for tables that hold the data of several tenants when a view per tenant is
+  not possible. It fails closed: schema-qualified mentions, scoped names
+  inside comments or literals, and statements that the plausible lexical
+  readings of the engine read differently throw `QueryRejectedError`; a
+  malformed scope throws `TypeError`. See the integration tools guide.
+- SQL lexer tokens carry their `start` and `end` offsets in the statement.
+
+### Fixed
+
+- **A failed tool call reached the model as `null`.** The agent loop sent
+  `result.data`, undefined on failure, so the model never saw the error nor a
+  tool's "stop and conclude" message. It now receives `{"error": "<message>"}`,
+  also for resumed approvals.
+- **Memory windows could start with orphan tool results.** The sliding window
+  (and the recent part of `IncrementalSummary`) could cut off the assistant
+  turn holding the `tool_calls`, which OpenAI rejects with a 400, failing every
+  later turn of the session. The cut now moves past orphan results, and
+  `SessionMemory.load()` drops them from histories saved by earlier versions.
+
 ## [0.7.2] - 2026-11-24
 
 ### Fixed
@@ -749,7 +776,8 @@ guide (Spanish).
 - With local cross-encoders (TEI), latency grows linearly with `topK` and chunk
   size. Without a GPU it can exceed one second per candidate.
 
-[Unreleased]: https://github.com/agent-349/agent349/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/agent-349/agent349/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/agent-349/agent349/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/agent-349/agent349/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/agent-349/agent349/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/agent-349/agent349/compare/v0.6.0...v0.7.0
